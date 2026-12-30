@@ -25,6 +25,7 @@ use App\Services\FifoStockService;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\JournalService;
 use App\Services\ReceivingArrivalService;
+use App\Services\ReceivingCostService;
 use App\Services\UnitConversionService;
 use App\Services\GoodsReturnJournalService;
 use App\Services\StockAdjustmentJournalService;
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -373,7 +375,6 @@ class WarehouseController extends Controller
 
             // First pass: calculate total_price per item and collect for proportional allocation
             $itemData = [];
-            $totalPriceSum = 0;
 
             // Prefetch products (with base unit) to resolve unit conversion rules
             $productIds = array_unique(array_column($request->items, 'product_id'));
@@ -417,25 +418,15 @@ class WarehouseController extends Controller
                     'conversion_factor'     => $factor,
                     'base_qty'              => $baseQty,
                 ];
-                $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
             }
 
-            // Calculate proportional allocation
-            $totalAlokasi = $potFaktur + $biayaLain;
+            // Total bon dan modal per baris (K227: satu rumus, lihat ReceivingCostService)
             $taxMode = $request->input('tax_mode') ?: 'exclude';
-            $taxable = $totalPriceSum - $potFaktur + $biayaLain;
-            if ($taxMode === 'non') {
-                $pajakPersen = 0.0;
-                $pajakNominal = 0.0;
-                $totalAkhir = $taxable;
-            } elseif ($taxMode === 'include') {
-                // Harga item sudah memuat PPN: pajak dihitung server, tidak ditambahkan lagi.
-                $pajakNominal = round($taxable * $pajakPersen / (100 + $pajakPersen), 2);
-                $totalAkhir = $taxable;
-            } else {
-                $totalAkhir = $taxable + $pajakNominal;
-            }
-            $totalAkhir = round($totalAkhir, 2);
+            $alokasi = ReceivingCostService::allocate(
+                array_map(fn ($i) => ['total' => $i['total_price'], 'base' => $i['base_qty'], 'fallback' => $i['purchase_price'] / $i['conversion_factor']], $itemData),
+                $potFaktur, $biayaLain, $taxMode, $pajakPersen, $pajakNominal
+            );
+            ['pajak_persen' => $pajakPersen, 'pajak_nominal' => $pajakNominal, 'total_akhir' => $totalAkhir] = $alokasi;
 
             // Create receiving with footer fields
             $receiving = GoodsReceiving::create([
@@ -460,50 +451,13 @@ class WarehouseController extends Controller
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
-            $potAllocSoFar = 0;
-            $biayaAllocSoFar = 0;
-            // Target persediaan = total_akhir − pajak_nominal (= Σ total_price − pot + biaya_lain).
-            // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain — item terakhir
-            // menyerap sisa pembulatan PER UNIT agar Σ(qty × unit_cost) persis = target.
-            $targetPersediaan = $totalAkhir - $pajakNominal;
-            $persediaanSum = 0.0;
-            $itemCount = count($itemData);
-            $lastIdx = $itemCount - 1;
-
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
                 $baseQty = $item['base_qty'];
                 $factor = $item['conversion_factor'];
                 $baseUnitId = $products[$item['product_id']]->base_unit_id ?? $item['unit_id'];
-
-                // Proportional allocation: weight = total_price / totalPriceSum
-                $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
-                $alokasiPot = round($potFaktur * $weight, 2);
-                $alokasiBiaya = round($biayaLain * $weight, 2);
-
-                // Adjust rounding: last item absorbs the remainder so Σ alokasi == original exactly
-                if ($idx === $lastIdx) {
-                    $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
-                    $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
-                }
-
-                $potAllocSoFar += $alokasiPot;
-                $biayaAllocSoFar += $alokasiBiaya;
-
                 $totalPrice = $item['total_price'];
-
-                if ($idx === $lastIdx) {
-                    // Item terakhir menyerap sisa pembulatan per unit agar
-                    // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
-                    // Selisih pembulatan masuk aset (persediaan), bukan utang.
-                    // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
-                    // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
-                    $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $baseQty > 0 ? (float) round($remainingTarget / $baseQty, 6) : ($item['purchase_price'] / $factor);
-                } else {
-                    $unitCost = $baseQty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $baseQty, 6) : ($item['purchase_price'] / $factor);
-                }
-                $persediaanSum += $baseQty * $unitCost;
+                $unitCost = $alokasi['lines'][$idx]['unit_cost'];
 
                 GoodsReceivingItem::create([
                     'receiving_id'               => $receiving->id,
@@ -667,7 +621,6 @@ class WarehouseController extends Controller
 
             // First pass: calculate total_price per item and collect for proportional allocation
             $itemData = [];
-            $totalPriceSum = 0;
 
             // Prefetch products (with base unit) to resolve unit conversion rules
             $productIds = array_unique(array_column($request->items, 'product_id'));
@@ -715,24 +668,15 @@ class WarehouseController extends Controller
                     'conversion_factor'    => $factor,
                     'base_qty'             => $baseQty,
                 ];
-                $totalPriceSum += $itemData[count($itemData) - 1]['total_price'];
             }
 
-            // Calculate total_aKhir
+            // Total bon dan modal per baris (K227: satu rumus, lihat ReceivingCostService)
             $taxMode = $request->input('tax_mode') ?: 'exclude';
-            $taxable = $totalPriceSum - $potFaktur + $biayaLain;
-            if ($taxMode === 'non') {
-                $pajakPersen = 0.0;
-                $pajakNominal = 0.0;
-                $totalAkhir = $taxable;
-            } elseif ($taxMode === 'include') {
-                // Harga item sudah memuat PPN: pajak dihitung server, tidak ditambahkan lagi.
-                $pajakNominal = round($taxable * $pajakPersen / (100 + $pajakPersen), 2);
-                $totalAkhir = $taxable;
-            } else {
-                $totalAkhir = $taxable + $pajakNominal;
-            }
-            $totalAkhir = round($totalAkhir, 2);
+            $alokasi = ReceivingCostService::allocate(
+                array_map(fn ($i) => ['total' => $i['total_price'], 'base' => $i['base_qty'], 'fallback' => $i['purchase_price'] / $i['conversion_factor']], $itemData),
+                $potFaktur, $biayaLain, $taxMode, $pajakPersen, $pajakNominal
+            );
+            ['pajak_persen' => $pajakPersen, 'pajak_nominal' => $pajakNominal, 'total_akhir' => $totalAkhir] = $alokasi;
 
             // Create receiving with footer fields
             $receiving = GoodsReceiving::create([
@@ -758,49 +702,13 @@ class WarehouseController extends Controller
             ]);
 
             // Second pass: create items and stock batches with allocated unit_cost
-            $potAllocSoFar = 0;
-            $biayaAllocSoFar = 0;
-            // Target persediaan = total_akhir − pajak_nominal (= Σ total_price − pot + biaya_lain).
-            // unit_cost sudah termasuk alokasi pot_faktur/biaya_lain — item terakhir
-            // menyerap sisa pembulatan PER UNIT agar Σ(qty × unit_cost) persis = target.
-            $targetPersediaan = $totalAkhir - $pajakNominal;
-            $persediaanSum = 0.0;
-            $itemCount = count($itemData);
-            $lastIdx = $itemCount - 1;
-
             foreach ($itemData as $idx => $item) {
                 $qty = $item['quantity'];
                 $baseQty = $item['base_qty'];
                 $factor = $item['conversion_factor'];
                 $baseUnitId = $products[$item['product_id']]->base_unit_id ?? $item['unit_id'];
-
-                // Proportional allocation: weight = total_price / totalPriceSum
-                $weight = $totalPriceSum > 0 ? ($item['total_price'] / $totalPriceSum) : 0;
-                $alokasiPot = round($potFaktur * $weight, 2);
-                $alokasiBiaya = round($biayaLain * $weight, 2);
-
-                // Adjust rounding: last item absorbs the remainder
-                if ($idx === $lastIdx) {
-                    $alokasiPot = round($potFaktur - $potAllocSoFar, 2);
-                    $alokasiBiaya = round($biayaLain - $biayaAllocSoFar, 2);
-                }
-
-                $potAllocSoFar += $alokasiPot;
-                $biayaAllocSoFar += $alokasiBiaya;
-
                 $totalPrice = $item['total_price'];
-
-                if ($idx === $lastIdx) {
-                    // Item terakhir menyerap sisa pembulatan per unit agar
-                    // Σ(qty × unit_cost) = total_akhir − pajak_nominal persis.
-                    // Kolom unit_cost sudah decimal(15,6); round ke 6 agar Σ sampai
-                    // penuh memuat presisi 2-desimal target (mis. 104999.97/7).
-                    $remainingTarget = $targetPersediaan - $persediaanSum;
-                    $unitCost = $baseQty > 0 ? (float) round($remainingTarget / $baseQty, 6) : ($item['purchase_price'] / $factor);
-                } else {
-                    $unitCost = $baseQty > 0 ? (float) round(($totalPrice - $alokasiPot + $alokasiBiaya) / $baseQty, 6) : ($item['purchase_price'] / $factor);
-                }
-                $persediaanSum += $baseQty * $unitCost;
+                $unitCost = $alokasi['lines'][$idx]['unit_cost'];
 
                 GoodsReceivingItem::create([
                     'receiving_id'           => $receiving->id,
@@ -1203,47 +1111,61 @@ class WarehouseController extends Controller
             'third_discount_percent'   => 'nullable|numeric|min:0|max:100',
             'fourth_discount_percent'  => 'nullable|numeric|min:0|max:100',
             'batch_code'               => 'nullable|string|max:255',
+            'expected_received'        => 'nullable|numeric', // K228: Diterima yang ditampilkan popup
         ]);
 
         if ($item->product?->isNonInventory()) { // K98a
             return response()->json(['success' => false, 'message' => 'Barang Non-Inventaris tidak punya stok. Ubah jumlah/harganya lewat Ubah Bon.'], 422);
         }
 
-        $batch = $item->receiving?->batchesByItem()[$item->id] ?? null;
-
-        if (!$batch) {
-            // K92c/K92d: bon dalam perjalanan belum punya batch; jelas 422, bukan 404
-            $inTransit = ($item->receiving?->arrival_status ?? 'arrived') === 'in_transit';
-            return response()->json(['success' => false, 'message' => $inTransit ? 'Bon ini masih dalam perjalanan. Koreksi setelah barang tiba.' : 'Stock batch terkait tidak ditemukan'], $inTransit ? 422 : 404);
-        }
-
-        $delta = (float) ($request->input('delta_quantity', 0));
-
-        // Kolom selisih memakai satuan dasar (sama dengan Diterima/Sisa di popup); jumlah satuan beli mengikuti
-        // faktor yang tersimpan di baris ini, bukan aturan konversi master yang bisa sudah berubah.
-        $qty     = (float) $item->quantity;
-        $baseQty = (float) $item->quantity_in_base_unit;
-        $factor  = ($qty > 0 && $baseQty > 0) ? $baseQty / $qty : 1.0;
-
-        $newQuantity        = $qty + $delta / $factor;
-        $newQuantityBase    = $baseQty + $delta;
-        $newReceived        = (float) $batch->quantity_received + $delta;
-        $newRemaining       = (float) $batch->quantity_remaining + $delta;
-
-        if ($delta != 0) {
-            if ($newQuantity <= 0 || $newReceived <= 0) {
-                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: qty hasil koreksi tidak boleh nol atau negatif'], 422);
-            }
-            if ($newRemaining < 0) {
-                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa hasil koreksi tidak boleh negatif (sudah terjual lebih banyak dari pengurangan yang diminta)'], 422);
-            }
-            if ($newRemaining > $newReceived) {
-                return response()->json(['success' => false, 'message' => 'Koreksi ditolak: stok tersisa tidak boleh melebihi qty diterima yang baru'], 422);
-            }
-        }
-
         try {
             DB::beginTransaction();
+            $tolak = fn (string $msg, int $status = 422) => throw new HttpException($status, $msg);
+
+            // K228: kunci bon lalu batch-nya (urutan sama dengan retur/Ubah Bon), baru membaca. Semua cek memakai baris terkunci.
+            $receiving = GoodsReceiving::whereKey($item->receiving_id)->lockForUpdate()->first()
+                ?? $tolak('Bon ini sudah tidak ada. Muat ulang halaman.', 404);
+            StockBatch::where('receiving_id', $receiving->id)->orderBy('id')->lockForUpdate()->get(['id']);
+            $item = GoodsReceivingItem::whereKey($item->id)->first()
+                ?? $tolak('Baris bon ini sudah tidak ada. Buka ulang popup.', 404);
+
+            $batchOf = $receiving->batchesByItem();
+            $batch = $batchOf[$item->id] ?? null;
+            if (! $batch) {
+                // K92c/K92d: bon dalam perjalanan belum punya batch; jelas 422, bukan 404
+                $inTransit = ($receiving->arrival_status ?? 'arrived') === 'in_transit';
+                $tolak($inTransit ? 'Bon ini masih dalam perjalanan. Koreksi setelah barang tiba.' : 'Stock batch terkait tidak ditemukan', $inTransit ? 422 : 404);
+            }
+
+            // K228: popup lama (klik ganda, jawaban hilang, dua tab) tidak boleh mencatat selisih jumlah dua kali.
+            if ($request->filled('expected_received') && abs((float) $request->expected_received - (float) $batch->quantity_received) > 0.0001) {
+                $tolak('Baris ini sudah berubah sejak popup dibuka, mungkin koreksi sebelumnya sudah tersimpan. Buka ulang popup lalu periksa jumlahnya.');
+            }
+
+            $delta = (float) ($request->input('delta_quantity', 0));
+
+            // Kolom selisih memakai satuan dasar (sama dengan Diterima/Sisa di popup); jumlah satuan beli mengikuti
+            // faktor yang tersimpan di baris ini, bukan aturan konversi master yang bisa sudah berubah.
+            $qty     = (float) $item->quantity;
+            $baseQty = (float) $item->quantity_in_base_unit;
+            $factor  = ($qty > 0 && $baseQty > 0) ? $baseQty / $qty : 1.0;
+
+            $newQuantity        = $qty + $delta / $factor;
+            $newQuantityBase    = $baseQty + $delta;
+            $newReceived        = (float) $batch->quantity_received + $delta;
+            $newRemaining       = (float) $batch->quantity_remaining + $delta;
+
+            if ($delta != 0) {
+                if ($newQuantity <= 0 || $newReceived <= 0) {
+                    $tolak('Koreksi ditolak: qty hasil koreksi tidak boleh nol atau negatif');
+                }
+                if ($newRemaining < 0) {
+                    $tolak('Koreksi ditolak: stok tersisa hasil koreksi tidak boleh negatif (sudah terjual lebih banyak dari pengurangan yang diminta)');
+                }
+                if ($newRemaining > $newReceived) {
+                    $tolak('Koreksi ditolak: stok tersisa tidak boleh melebihi qty diterima yang baru');
+                }
+            }
 
             $price = $request->filled('purchase_price') ? (float) $request->purchase_price : (float) $item->purchase_price;
             $disc1 = $request->filled('discount_percent') ? (float) $request->discount_percent : (float) ($item->discount_percent ?? 0);
@@ -1267,8 +1189,9 @@ class WarehouseController extends Controller
             // difference so 2-1101 = outstanding stays valid (balanced journal).
             $oldUnitCost      = (float) $batch->unit_cost;
             $oldQtyRemaining  = (float) $batch->quantity_remaining;
-            $receiving        = $item->receiving()->first();
-            $oldTotalAkhir    = (float) ($receiving?->total_akhir ?? 0);
+            $oldTotalAkhir    = (float) $receiving->total_akhir;
+            $include          = $receiving->tax_mode === 'include';
+            $revaluation      = null;
 
             $itemUpdate = [
                 'quantity'              => $newQuantity,
@@ -1300,6 +1223,13 @@ class WarehouseController extends Controller
                     ? ($newQuantity > 0 ? round($totalPrice / $newQuantity, 2) : $price)
                     : ($newQuantityBase > 0 ? round(round($totalPrice, 2) / $newQuantityBase, 6) : $price / $factor);
                 $batchUpdate['discount_amount'] = round($discountAmount, 2);
+
+                if ($include) { // K227: PPN dipisah dan modal dibagi seperti bon baru (dihitung sebelum baris diubah)
+                    $revaluation = $this->revalueIncludeBon($receiving, $batchOf, $item->id, [
+                        'total' => round($totalPrice, 2), 'base' => $newQuantityBase, 'fallback' => $price / $factor,
+                    ], $newRemaining);
+                    $batchUpdate['unit_cost'] = $revaluation['unit_costs'][$item->id];
+                }
             }
 
             if ($request->filled('batch_code')) {
@@ -1311,32 +1241,36 @@ class WarehouseController extends Controller
             if ($delta != 0) {
                 BatchMovement::record($batch, $delta, 'adjust', $receiving);
             }
-            $receiving?->update(['updated_by' => Auth::id()]);
+            $receiving->update(['updated_by' => Auth::id()]);
 
             // C6: post the value-difference adjustment journal so ledger stays
             // consistent (Σ 1-2010 = Σ qty_remaining × unit_cost, 2-1101 = outstanding).
-            $newUnitCost     = (float) $batch->unit_cost;
-            $newQtyRemaining = (float) $batch->quantity_remaining;
-            $valueDiff = round(
-                ($newQtyRemaining * $newUnitCost) - ($oldQtyRemaining * $oldUnitCost),
-                2
-            );
-
-            if (abs($valueDiff) > 0.005) {
-                $this->postReceivingCorrectionJournal(
-                    $item, $receiving, $valueDiff,
-                    $oldTotalAkhir,
-                    (float) ($receiving?->pajak_nominal ?? 0)
+            if ($revaluation) {
+                // K227: modal semua baris bon ikut pembagian baru (Potongan Faktur/Biaya Lain menggeser porsi baris lain).
+                foreach ($revaluation['others'] as [$row, $unitCost]) {
+                    $row->update(['unit_cost' => $unitCost]);
+                }
+                ['gross' => $gross, 'ppn' => $ppn, 'non_inv' => $nonInv] = $revaluation;
+            } else {
+                $gross = round(
+                    ((float) $batch->quantity_remaining * (float) $batch->unit_cost) - ($oldQtyRemaining * $oldUnitCost),
+                    2
                 );
+                $ppn = $nonInv = 0.0;
+            }
+
+            if (max(abs($gross), abs($ppn), abs($nonInv)) > 0.005) {
+                $this->postReceivingCorrectionJournal($item, $receiving, $gross, $ppn, $nonInv);
 
                 // Advance total_akhir by the SAME on-hand value difference so that
-                // 2-1101 (payable) keeps tracking total_akhir = outstanding.
+                // 2-1101 (payable) keeps tracking total_akhir = outstanding. PPN ikut 1-1410.
                 $receiving->update([
-                    'total_akhir' => round($oldTotalAkhir + $valueDiff, 2),
+                    'total_akhir'   => round($oldTotalAkhir + $gross, 2),
+                    'pajak_nominal' => round((float) $receiving->pajak_nominal + $ppn, 2),
                 ]);
 
                 // K226: aturan yang sama dengan Ubah Bon; hanya saat total turun dan sudah ada bayar/retur.
-                if ($valueDiff < 0) {
+                if ($gross < -0.005) {
                     $payments = app(\App\Services\SupplierPaymentJournalService::class);
                     $os = $payments->outstandingFor($receiving);
                     if (((float) $os['paid'] > 0 || (float) $os['returned'] > 0) && ($msg = $payments->shortfallMessage($receiving, $os))) {
@@ -1355,6 +1289,9 @@ class WarehouseController extends Controller
                     'batch' => $batch->fresh(),
                 ],
             ]);
+        } catch (HttpException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], $e->getStatusCode());
         } catch (JournalException $e) { // turunan InvalidArgumentException: harus sebelum penolakan 422
             DB::rollBack();
             Log::error('updateReceivingItem journal failed: ' . $e->getMessage());
@@ -1370,65 +1307,130 @@ class WarehouseController extends Controller
     }
 
     /**
+     * K227: nilai Koreksi pada bon PPN Include. Bandingkan pembagian ReceivingCostService sebelum dan sesudah baris
+     * diubah (bukan modal batch tersimpan, supaya bon lama yang salah bagi tidak menggeser utang).
+     * Hanya stok yang masih ada yang dinilai ulang (C6).
+     *
+     * @param  array<int, ?StockBatch>  $batchOf
+     * @param  array{total: float, base: float, fallback: float}  $corrected
+     * @return array{gross: float, ppn: float, non_inv: float, unit_costs: array<int, float>, others: list<array{0: \Illuminate\Database\Eloquent\Model, 1: float}>}
+     */
+    private function revalueIncludeBon(GoodsReceiving $receiving, array $batchOf, int $itemId, array $corrected, float $newRemaining): array
+    {
+        $items = $receiving->items()->with(['product' => fn ($q) => $q->withTrashed()])->orderBy('id')->get()->values();
+        $before = $items->map(function ($i) {
+            $base = (float) ($i->quantity_in_base_unit ?: $i->quantity);
+
+            return [
+                'total'    => (float) $i->total_price,
+                'base'     => $base,
+                'fallback' => $base > 0 ? (float) $i->purchase_price * (float) $i->quantity / $base : (float) $i->purchase_price,
+            ];
+        })->all();
+        $after = $before;
+        $after[$items->search(fn ($i) => $i->id === $itemId)] = $corrected;
+
+        $persen = (float) $receiving->pajak_persen;
+        $split = fn (array $lines) => ReceivingCostService::allocate(
+            $lines, (float) $receiving->pot_faktur, (float) $receiving->biaya_lain, 'include', $persen, 0.0
+        )['lines'];
+        $old = $split($before);
+        $new = $split($after);
+
+        $gross = 0.0;
+        $niOld = 0.0;
+        $niNew = 0.0;
+        $unitCosts = [];
+        $others = [];
+        foreach ($items as $k => $i) {
+            $batch = $batchOf[$i->id] ?? null;
+            if ($batch) {
+                $qOld = (float) $batch->quantity_remaining;
+                $qNew = $i->id === $itemId ? $newRemaining : $qOld;
+            } elseif ($i->product?->isNonInventory()) { // K98a: sisa = jumlah bon - yang sudah diretur
+                $qOld = $qNew = max(0.0, $before[$k]['base'] - (float) GoodsReturnItem::where('receiving_item_id', $i->id)->sum('quantity'));
+                $niOld += $qOld * $old[$k]['unit_cost'];
+                $niNew += $qNew * $new[$k]['unit_cost'];
+            } else {
+                continue;
+            }
+            $gross += ($after[$k]['base'] > 0 ? $qNew * $new[$k]['net'] / $after[$k]['base'] : 0)
+                - ($before[$k]['base'] > 0 ? $qOld * $old[$k]['net'] / $before[$k]['base'] : 0);
+
+            $unitCosts[$i->id] = $new[$k]['unit_cost'];
+            if ($i->id !== $itemId) {
+                $others[] = [$batch ?? $i, $new[$k]['unit_cost']];
+            }
+        }
+
+        $gross = round($gross, 2);
+        $total = (float) $receiving->total_akhir;
+
+        return [
+            'gross'      => $gross,
+            'ppn'        => round(round(($total + $gross) * $persen / (100 + $persen), 2) - round($total * $persen / (100 + $persen), 2), 2),
+            'non_inv'    => round(round($niNew, 2) - round($niOld, 2), 2),
+            'unit_costs' => $unitCosts,
+            'others'     => $others,
+        ];
+    }
+
+    /**
      * Post a balanced adjustment journal for a receiving-item correction.
      *
      * C6 reasoning: The value difference re-prices ON-HAND inventory only
      * (qty_remaining × Δunit_cost). If part of the receiving was already sold,
      * the HPP for those sold units was posted at the OLD cost and is NOT
-     * restated, so the asset adjustment is qty_remaining based. The same value
-     * difference moves the supplier payable (2-1101) and total_akhir together,
-     * keeping 2-1101 = outstanding (total_akhir − payments). Journals are
-     * strictly balanced (Invarian 1: Σdebit = Σcredit), so both legs carry the
-     * identical value-difference amount. A full supplier credit-note affecting
-     * already-sold units is an invoice-level concern outside this item correction.
+     * restated. $gross moves the supplier payable (2-1101) and total_akhir
+     * together, keeping 2-1101 = outstanding. Its debit side is $ppn (1-1410,
+     * bon Include), $nonInv (5-1310) and the rest to inventory (1-2010). A full
+     * supplier credit-note affecting already-sold units is an invoice-level
+     * concern outside this item correction.
      *
      * Reference is GoodsReceivingItem so it never collides with the original
-     * receiving journal (Invarian 4: idempotent per reference).
+     * receiving journal (Invarian 4: idempotent per reference). K228: koreksi
+     * berikutnya pada baris yang sama memakai akhiran ':2', ':3', ... ; dihitung
+     * saat baris bon terkunci.
      */
     protected function postReceivingCorrectionJournal(
         GoodsReceivingItem $item,
-        ?GoodsReceiving $receiving,
-        float $valueDiff,
-        float $oldTotalAkhir,
-        float $pajakNominal
-    ): ?JournalEntry {
-        if (!$receiving) {
-            return null;
-        }
-
-        $journalService = app(JournalService::class);
-
+        GoodsReceiving $receiving,
+        float $gross,
+        float $ppn = 0.0,
+        float $nonInv = 0.0
+    ): JournalEntry {
         $desc = 'Koreksi penerimaan ' . ($receiving->receipt_number ?? "ID {$receiving->id}");
-        $memo12010 = 'Persediaan ' . $desc;
-        $memo21101 = 'Utang usaha ' . $desc;
 
-        $absDiff = abs(round($valueDiff, 2));
-
-        if ($valueDiff > 0) {
-            // Cost/price up → asset rises (Dr 1-2010), payable rises (Cr 2-1101).
-            $lines = [
-                ['account_code' => '1-2010', 'debit' => $absDiff,  'credit' => 0,       'memo' => $memo12010, 'sort_order' => 1],
-                ['account_code' => '2-1101', 'debit' => 0,         'credit' => $absDiff, 'memo' => $memo21101, 'sort_order' => 2],
-            ];
-        } else {
-            // Cost/price down → asset falls (Cr 1-2010), payable falls (Dr 2-1101).
-            $lines = [
-                ['account_code' => '1-2010', 'debit' => 0,         'credit' => $absDiff, 'memo' => $memo12010, 'sort_order' => 1],
-                ['account_code' => '2-1101', 'debit' => $absDiff,  'credit' => 0,       'memo' => $memo21101, 'sort_order' => 2],
-            ];
+        // Nilai positif = debit; utang (2-1101) kebalikannya.
+        $amounts = [
+            '1-2010' => [round($gross - $ppn - $nonInv, 2), 'Persediaan '],
+            '5-1310' => [$nonInv, 'Non-inventaris '],
+            '1-1410' => [$ppn, 'PPN masukan '],
+            '2-1101' => [-$gross, 'Utang usaha '],
+        ];
+        $lines = [];
+        foreach ($amounts as $code => [$amount, $memo]) {
+            if (abs($amount) > 0.005) {
+                $lines[] = [
+                    'account_code' => $code, 'debit' => max(0, $amount), 'credit' => max(0, -$amount),
+                    'memo' => $memo . $desc, 'sort_order' => count($lines) + 1,
+                ];
+            }
         }
 
-        $entry = [
+        $class = GoodsReceivingItem::class;
+        $last = JournalEntry::liveCorrections([$item->id])->pluck('reference_type')
+            ->map(fn ($t) => $t === $class ? 1 : (int) substr($t, strlen($class) + 1))->max();
+
+        return app(JournalService::class)->createEntry([
             'entity_id'      => $receiving->entity_id,
-            'reference_type' => GoodsReceivingItem::class,
+            'reference_type' => $last ? $class . ':' . ($last + 1) : $class,
             'reference_id'   => $item->id,
             'entry_date'     => now()->format('Y-m-d'),
             'posting_period' => now()->format('Y-m'),
             'description'    => $desc,
             'created_by'     => Auth::id(),
-        ];
-
-        return $journalService->createEntry($entry, $lines);
+        ], $lines);
     }
 
     // ── GET: Stock Card (Revisi #36, #41) ──

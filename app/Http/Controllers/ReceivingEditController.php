@@ -17,6 +17,7 @@ use App\Models\SupplierPayment;
 use App\Models\Warehouse;
 use App\Services\GoodsReceivingJournalService;
 use App\Services\ReceivingArrivalService;
+use App\Services\ReceivingCostService;
 use App\Services\SupplierPaymentJournalService;
 use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
@@ -118,7 +119,6 @@ class ReceivingEditController extends Controller
             $pajakNominal = (float) ($request->pajak_nominal ?? 0);
 
             $rows = [];
-            $totalPriceSum = 0.0;
             foreach ($request->items as $in) {
                 $existingId = !empty($in['id']) ? (int) $in['id'] : null;
                 if ($existingId !== null) {
@@ -167,7 +167,6 @@ class ReceivingEditController extends Controller
                     'discount_amount' => round($subtotal - $totalPrice, 2),
                     'sort_order' => $in['sort_order'] ?? count($rows),
                 ];
-                $totalPriceSum += end($rows)['total_price'];
             }
 
             // ── Item yang dibuang dari bon ──
@@ -181,20 +180,13 @@ class ReceivingEditController extends Controller
                 }
             }
 
-            // ── Total (rumus sama dengan storeReceiving) ──
+            // ── Total dan modal per baris (rumus sama dengan storeReceiving) ──
             $taxMode = $request->input('tax_mode') ?: 'exclude';
-            $taxable = $totalPriceSum - $potFaktur + $biayaLain;
-            if ($taxMode === 'non') {
-                $pajakPersen = 0.0;
-                $pajakNominal = 0.0;
-                $totalAkhir = $taxable;
-            } elseif ($taxMode === 'include') {
-                $pajakNominal = round($taxable * $pajakPersen / (100 + $pajakPersen), 2);
-                $totalAkhir = $taxable;
-            } else {
-                $totalAkhir = $taxable + $pajakNominal;
-            }
-            $totalAkhir = round($totalAkhir, 2);
+            $alokasi = ReceivingCostService::allocate(
+                array_map(fn ($r) => ['total' => $r['total_price'], 'base' => $r['base_qty'], 'fallback' => $r['price'] / $r['factor']], $rows),
+                $potFaktur, $biayaLain, $taxMode, $pajakPersen, $pajakNominal
+            );
+            ['pajak_persen' => $pajakPersen, 'pajak_nominal' => $pajakNominal, 'total_akhir' => $totalAkhir] = $alokasi;
 
             // Jurnal lama dibalik SEBELUM item dibuang: jurnal koreksi item yang dibuang ikut terbalik (K226).
             $this->journal->supersedeForEdit($receiving);
@@ -235,25 +227,9 @@ class ReceivingEditController extends Controller
             }
 
             // ── Pass 2: tulis item + batch dengan unit_cost teralokasi (sama dengan storeReceiving) ──
-            $target = $totalAkhir - $pajakNominal;
-            $potSoFar = 0.0;
-            $biayaSoFar = 0.0;
-            $persediaanSum = 0.0;
-            $last = count($rows) - 1;
             foreach ($rows as $idx => $r) {
-                $weight = $totalPriceSum > 0 ? $r['total_price'] / $totalPriceSum : 0;
-                $alokasiPot = $idx === $last ? round($potFaktur - $potSoFar, 2) : round($potFaktur * $weight, 2);
-                $alokasiBiaya = $idx === $last ? round($biayaLain - $biayaSoFar, 2) : round($biayaLain * $weight, 2);
-                $potSoFar += $alokasiPot;
-                $biayaSoFar += $alokasiBiaya;
-
                 $base = $r['base_qty'];
-                if ($idx === $last) {
-                    $unitCost = $base > 0 ? (float) round(($target - $persediaanSum) / $base, 6) : $r['price'] / $r['factor'];
-                } else {
-                    $unitCost = $base > 0 ? (float) round(($r['total_price'] - $alokasiPot + $alokasiBiaya) / $base, 6) : $r['price'] / $r['factor'];
-                }
-                $persediaanSum += $base * $unitCost;
+                $unitCost = $alokasi['lines'][$idx]['unit_cost'];
 
                 $isNonInv = $r['product']->isNonInventory();
                 $itemFields = [
