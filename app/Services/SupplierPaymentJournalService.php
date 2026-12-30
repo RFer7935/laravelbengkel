@@ -99,8 +99,8 @@ class SupplierPaymentJournalService
             ->where('reference_id', $receiving->id)
             ->value('id');
 
-        $correctionEntryIds = JournalEntry::where('reference_type', GoodsReceivingItem::class)
-            ->whereIn('reference_id', GoodsReceivingItem::where('receiving_id', $receiving->id)->pluck('id'))
+        // K228: semua koreksi yang masih berlaku, bukan hanya yang pertama per baris.
+        $correctionEntryIds = JournalEntry::liveCorrections(GoodsReceivingItem::where('receiving_id', $receiving->id)->pluck('id'))
             ->pluck('id');
 
         $returnEntryIds = JournalEntry::where('reference_type', GoodsReturn::class)

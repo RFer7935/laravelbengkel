@@ -26,6 +26,20 @@ class JournalEntry extends Model
         'posted_at' => 'datetime',
     ];
 
+    /**
+     * K228: jurnal Koreksi yang masih berlaku untuk item bon ini: referensi GoodsReceivingItem, ':2', ':3', ...
+     * Yang sudah ':diganti' Ubah Bon tidak ikut (reference_id-nya id jurnal sendiri, bisa sama dengan id item).
+     */
+    public function scopeLiveCorrections($query, $itemIds)
+    {
+        $class = GoodsReceivingItem::class;
+
+        return $query->whereIn('reference_id', $itemIds)
+            // backslash adalah karakter escape LIKE di MySQL
+            ->where(fn ($q) => $q->where('reference_type', $class)->orWhere('reference_type', 'like', addcslashes($class, '\\%_') . ':%'))
+            ->where('reference_type', 'not like', '%:diganti');
+    }
+
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);

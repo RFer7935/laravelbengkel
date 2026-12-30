@@ -182,7 +182,7 @@ class GoodsReceivingJournalService
         $entries = JournalEntry::with('lines')
             ->where(function ($q) use ($receiving, $itemIds) {
                 $q->where(fn ($w) => $w->where('reference_type', GoodsReceiving::class)->where('reference_id', $receiving->id))
-                  ->orWhere(fn ($w) => $w->where('reference_type', GoodsReceivingItem::class)->whereIn('reference_id', $itemIds))
+                  ->orWhere(fn ($w) => $w->liveCorrections($itemIds)) // K228: semua koreksi per baris
                   // K92i: jurnal kedatangan CBD (1-2020 -> 1-2010) ikut dibalik; jurnal bon baru langsung ke 1-2010.
                   ->orWhere(fn ($w) => $w->where('reference_type', 'receiving_arrival')->where('reference_id', $receiving->id));
             })->get();

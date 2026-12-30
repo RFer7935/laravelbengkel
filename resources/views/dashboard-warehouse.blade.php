@@ -1512,7 +1512,7 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
                         <input type="text" class="rc-batch w-24 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" value="${it.batch_code || ''}" placeholder="Kode batch">
                     </td>
                     <td class="px-3 py-2.5 text-center">
-                        <button onclick="saveReceivingItemCorrection(${it.id}, this)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
+                        <button onclick="saveReceivingItemCorrection(${it.id}, this)" data-received="${it.quantity_received}" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-[10px] cursor-pointer">Simpan</button>
                     </td>
                 </tr>
             `;
@@ -1535,11 +1535,13 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             discount_percent: parseFloat(row.querySelector('.rc-disc1').value) || 0,
             second_discount_percent: parseFloat(row.querySelector('.rc-disc2').value) || 0,
             batch_code: row.querySelector('.rc-batch').value || null,
+            expected_received: parseFloat(btn.dataset.received), // K228: ditolak server bila baris sudah berubah
         };
 
         btn.disabled = true;
         const originalText = btn.textContent;
         btn.textContent = 'Menyimpan...';
+        let saved = false;
 
         try {
             const res = await fetch('/api/warehouse/receiving-item/' + itemId, {
@@ -1549,6 +1551,9 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
             });
             const data = await res.json();
             if (data.success) {
+                // K228: tombol tetap mati sampai baris dimuat ulang; selisih dikosongkan bila muat ulang gagal.
+                saved = true;
+                row.querySelector('.rc-delta').value = 0;
                 showToast(data.message || 'Koreksi tersimpan', 'success');
                 // Reload the modal's items to reflect the new baseline
                 const modal = document.getElementById('receiving-correction-modal');
@@ -1562,8 +1567,10 @@ populateSelect('tr-supplier', suppliers, 'Pilih Supplier');
         } catch (e) {
             SwalError('Koreksi tidak tersimpan', e.message);
         } finally {
-            btn.disabled = false;
-            btn.textContent = originalText;
+            if (!saved) {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
         }
     };
 
