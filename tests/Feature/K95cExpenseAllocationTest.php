@@ -131,7 +131,8 @@ class K95cExpenseAllocationTest extends TestCase
         ])->assertCreated()->json('id');
         $this->approve($id);
 
-        $from = now()->startOfYear()->toDateString();
+        // pengeluaran 2 hari lalu jatuh ke tahun lalu pada 1-2 Januari, jadi rentang dihitung dari tanggal itu
+        $from = now()->subDays(2)->startOfYear()->toDateString();
         $to = now()->toDateString();
 
         $is = fn (?int $eid) => $this->actingAs($this->admin)
@@ -163,7 +164,7 @@ class K95cExpenseAllocationTest extends TestCase
         $this->approve($id);
 
         // K95: rentang eksplisit; default = bulan berjalan, dan pengeluaran 2 hari lalu jatuh ke bulan lalu di awal bulan
-        $range = '?from=' . now()->startOfYear()->toDateString() . '&to=' . now()->toDateString();
+        $range = '?from=' . now()->subDays(2)->startOfYear()->toDateString() . '&to=' . now()->toDateString();
         $rows = collect($this->actingAs($this->admin)->getJson('/api/reports/profit-loss' . $range)->assertOk()->json('internal_breakdown'));
         $this->assertEquals(210000, $rows->firstWhere('entity_id', $this->msy->id)['opex']);
         $this->assertEquals(90000, $rows->firstWhere('entity_id', $this->abc->id)['opex']);
