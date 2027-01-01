@@ -446,7 +446,7 @@
                 <div class="p-6 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
                     <div>
                         <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Hak Akses Modul (RBAC Permissions)</h3>
-                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis.</p>
+                        <p class="text-slate-400 text-[11px] mt-0.5 font-medium">Atur hak akses halaman dan fungsi modul untuk masing-masing peran (Kasir, Staf Gudang, Pegawai). Peran Super Admin memiliki akses penuh secara otomatis. Pengaturan, Backup, Pengguna, Katalog, Laporan, dan Ubah Harga Modal khusus Super Admin.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-selected-permissions" onclick="copySelectedPermissionRows()" disabled

@@ -15,7 +15,8 @@ class PermissionController extends Controller
      */
     public function index(): JsonResponse
     {
-        $permissions = Permission::orderBy('group')->orderBy('name')->get();
+        $permissions = Permission::whereNotIn('name', Permission::KHUSUS_SUPER_ADMIN)
+            ->orderBy('group')->orderBy('name')->get();
         return response()->json($permissions);
     }
 
@@ -43,7 +44,12 @@ class PermissionController extends Controller
             'permission_ids.*' => 'exists:permissions,id',
         ]);
 
-        $role->permissions()->sync($validated['permission_ids']);
+        // K230: izin tersembunyi tidak ikut diatur dari layar; yang sudah dimiliki peran ini tetap.
+        $hidden = Permission::whereIn('name', Permission::KHUSUS_SUPER_ADMIN)->pluck('id')->all();
+        $kept = $role->permissions()->whereIn('permissions.id', $hidden)->pluck('permissions.id')->all();
+        $chosen = array_diff(array_map('intval', $validated['permission_ids']), $hidden);
+
+        $role->permissions()->sync(array_values(array_unique(array_merge($chosen, $kept))));
 
         return response()->json([
             'success' => true,
