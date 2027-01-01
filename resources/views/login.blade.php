@@ -237,5 +237,7 @@
             });
         });
     </script>
+    <!-- K229: bersihkan data lama di browser -->
+    <script>try { localStorage.removeItem('bengkel_users'); } catch (e) {}</script>
 </body>
 </html>

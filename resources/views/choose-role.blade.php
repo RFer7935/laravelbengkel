@@ -181,19 +181,8 @@
 
     </div>
 
-    <!-- Script to initialize default users -->
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const defaultUsers = [
-                { username: "admin_bengkel", password: "password123", role: "admin" },
-                { username: "kasir_bengkel", password: "password123", role: "kasir" },
-                { username: "gudang_bengkel", password: "password123", role: "gudang" }
-            ];
-            if (!localStorage.getItem("bengkel_users")) {
-                localStorage.setItem("bengkel_users", JSON.stringify(defaultUsers));
-            }
-        });
-    </script>
+    <!-- K229: bersihkan data lama di browser -->
+    <script>try { localStorage.removeItem('bengkel_users'); } catch (e) {}</script>
 </body>
 </html>
 
