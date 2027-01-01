@@ -3,6 +3,14 @@
 // Riwayat perubahan untuk layar Pengaturan > Riwayat Update. Terbaru di atas; tambah entri baru saat rilis.
 return [
     [
+        'version' => 'v2027.01.01',
+        'date' => '2027-01-01',
+        'items' => [
+            'Pilih Peran (K229): halaman ini dirapikan demi keamanan. Jika masih ada akun yang memakai kata sandi bawaan, sebaiknya kata sandinya diganti lewat Pengaturan.',
+            'Pengaturan > Hak Akses (K230): enam pilihan yang tidak berpengaruh tidak ditampilkan lagi, yaitu Pengaturan, Backup, Pengguna, Katalog, Laporan, dan Ubah Harga Modal. Semuanya tetap khusus Super Admin. Hak akses lain tidak berubah.',
+        ],
+    ],
+    [
         'version' => 'v2026.12.54',
         'date' => '2026-12-28',
         'items' => [
